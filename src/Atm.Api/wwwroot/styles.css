@@ -1,0 +1,51 @@
+:root {
+  --bg: #f4f6f8;
+  --panel: #fff;
+  --text: #1c2530;
+  --muted: #637083;
+  --accent: #0b6e4f;
+  --danger: #b3261e;
+  --border: #d9dee5;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { margin: 0 0 16px; }
+h2 { margin: 0 0 12px; font-size: 1.1rem; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.card, .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.panel { margin-bottom: 16px; }
+.card .name { color: var(--muted); font-size: .9rem; }
+.card .balance { font-size: 1.8rem; font-weight: 600; }
+
+form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+label { font-size: .85rem; color: var(--muted); }
+input, select, button { font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+button { background: var(--accent); border-color: var(--accent); color: #fff; cursor: pointer; }
+button:disabled { opacity: .6; cursor: progress; }
+:focus-visible { outline: 3px solid #7aa7ff; outline-offset: 1px; }
+
+#message { min-height: 1.5em; margin: 12px 0 0; font-weight: 500; }
+#message.ok { color: var(--accent); }
+#message.error { color: var(--danger); }
+
+.history-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.history-head h2 { margin: 0; }
+
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 500; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.credit { color: var(--accent); }
+.debit { color: var(--danger); }
+[hidden] { display: none !important; }
