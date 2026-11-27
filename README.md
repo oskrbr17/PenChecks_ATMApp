@@ -3,20 +3,31 @@
 A single-user web ATM with two accounts (Checking, Savings): deposit, withdraw, transfer, live balances and per-account transaction history.
 
 - **Backend:** .NET 8 / C# minimal API, Swagger/OpenAPI, health check
-- **Frontend:** dependency-free HTML/CSS/JS served by the API (no build step)
+- **Frontend:** Angular 20 (standalone components, signals, reactive forms), served by the API in production
 - **Storage:** switchable by configuration — `InMemory` (default) or persistent `Sqlite` via EF Core
 
 ## Run
 
-Prerequisite: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+Prerequisites: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) and Node.js 20+.
+
+**Development (two terminals, hot reload for the UI)**
 
 ```bash
+# 1) API  -> http://localhost:5080 (Swagger at /swagger, health at /health)
 dotnet run --project src/Atm.Api
+
+# 2) UI   -> http://localhost:4200 (proxies /api to the API, so no CORS setup is needed)
+cd frontend
+npm install
+npm start
 ```
 
-- App: http://localhost:5080
-- Swagger UI (Development only): http://localhost:5080/swagger
-- Health: http://localhost:5080/health
+**Single process (what production/Docker does)**: build the UI into the API's `wwwroot`, then run the API.
+
+```bash
+cd frontend && npm install && npm run build && cd ..
+dotnet run --project src/Atm.Api        # app + API at http://localhost:5080
+```
 
 Persistent storage (SQLite file `atm.db`, created and seeded on first start):
 
@@ -27,15 +38,16 @@ Atm__Storage__Provider=Sqlite dotnet run --project src/Atm.Api
 $env:Atm__Storage__Provider = "Sqlite"; dotnet run --project src/Atm.Api
 ```
 
-Docker: `docker build -t atm . && docker run -p 8080:8080 atm`
+Docker (builds the UI and the API): `docker build -t atm . && docker run -p 8080:8080 atm`
 
 ## Test
 
 ```bash
-dotnet test
+dotnet test                                   # backend
+cd frontend && npx ng test --watch=false --browsers=ChromeHeadless   # frontend
 ```
 
-Covers the domain rules, the service (including a concurrency test), the real EF Core mapping against SQLite, and the HTTP API end to end. CI (`.github/workflows/ci.yml`) builds and tests on every push.
+Backend tests cover the domain rules, the service (including a concurrency test), the real EF Core mapping against SQLite, and the HTTP API end to end. Frontend specs cover the state store, the error interceptor and the form validator. CI (`.github/workflows/ci.yml`) runs both on every push.
 
 ## Configuration (`appsettings.json`)
 
@@ -61,8 +73,11 @@ src/
   Atm.Domain          Account aggregate, Transaction ledger entry, domain exceptions. No dependencies.
   Atm.Application     AtmService (use cases), IAccountRepository port, OperationGate, read-model DTOs.
   Atm.Infrastructure  Adapters: InMemoryAccountRepository, EfAccountRepository + AtmDbContext, DI wiring.
-  Atm.Api             Minimal API endpoints, exception -> ProblemDetails mapping, Swagger, static frontend.
+  Atm.Api             Minimal API endpoints, exception -> ProblemDetails mapping, Swagger, serves the built UI.
 tests/Atm.Tests       Domain, service, SQLite-repository and HTTP integration tests.
+frontend/             Angular app (builds into src/Atm.Api/wwwroot).
+  src/app/core          models, typed API client, error interceptor, signal-based AtmStore
+  src/app/features      account-cards, transaction-form, transaction-history (standalone, OnPush)
 ```
 
 Dependencies point inward: Api -> Application -> Domain; Infrastructure implements an Application interface. The Domain project has no framework or EF references — persistence is mapped with the fluent API in `AtmDbContext`.
@@ -100,11 +115,14 @@ Errors: `400` invalid amount / same-account transfer / malformed body, `404` unk
 - **`TimeProvider` injected** so time is testable; **ids normalised to lower case** so every provider behaves identically.
 - **`EnsureCreated` instead of migrations.** Right for a self-contained exercise; a real deployment would use EF migrations.
 - **No auth / multi-user**, per the brief.
-- **Frontend:** plain JS written only via `textContent` (no HTML injection); UX kept deliberately small.
+- **Frontend state in one store.** `AtmStore` holds signals and is the only code that calls the API; components are presentational and OnPush. Errors are normalised once, in an HTTP interceptor, from the API's problem-details bodies (so the UI shows the server's message and never parses text).
+- **Client validation mirrors the server** (positive amount, max 2 decimals, different accounts for transfers) for fast feedback; the server remains the authority.
+- **Relative API URLs.** Dev uses Angular's proxy, production is same-origin (the API serves the UI), so no CORS configuration is required.
+- **No router/state library.** One screen does not justify them.
 
 ## What I'd do next
 
 - EF migrations and an optimistic-concurrency token on `Account` for multi-instance deployments.
 - `Money` value object; configurable per-transaction and daily limits.
 - Idempotency keys on POSTs to guard against double submits.
-- History pagination; frontend component tests.
+- History pagination; component-level frontend tests and an e2e smoke test.

@@ -35,9 +35,9 @@ button { background: var(--accent); border-color: var(--accent); color: #fff; cu
 button:disabled { opacity: .6; cursor: progress; }
 :focus-visible { outline: 3px solid #7aa7ff; outline-offset: 1px; }
 
-#message { min-height: 1.5em; margin: 12px 0 0; font-weight: 500; }
-#message.ok { color: var(--accent); }
-#message.error { color: var(--danger); }
+.message { min-height: 1.5em; margin: 12px 0 0; font-weight: 500; }
+.message.ok { color: var(--accent); }
+.message.error { color: var(--danger); }
 
 .history-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
 .history-head h2 { margin: 0; }
