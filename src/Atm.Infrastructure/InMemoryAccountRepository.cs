@@ -5,8 +5,8 @@ using Atm.Domain;
 namespace Atm.Infrastructure;
 
 /// <summary>
-/// Process-lifetime in-memory store. Chosen over SQLite/EF Core to keep the exercise focused on
-/// design; the <see cref="IAccountRepository"/> seam means swapping it needs no change elsewhere.
+/// Process-lifetime in-memory store: zero setup, ideal for demos and fast tests.
+/// Use the Sqlite provider (<see cref="EfAccountRepository"/>) when data must survive a restart.
 /// </summary>
 public sealed class InMemoryAccountRepository : IAccountRepository
 {
@@ -25,12 +25,12 @@ public sealed class InMemoryAccountRepository : IAccountRepository
         Task.FromResult<IReadOnlyList<Account>>(_order.Select(id => _accounts[id]).ToList());
 
     public Task<Account> GetAsync(string id, CancellationToken ct = default) =>
-        _accounts.TryGetValue(id, out var account)
+        !string.IsNullOrWhiteSpace(id) && _accounts.TryGetValue(id.Trim(), out var account)
             ? Task.FromResult(account)
-            : throw new AccountNotFoundException(id);
+            : throw new AccountNotFoundException(id ?? string.Empty);
 
     // Entities are held by reference, so mutations are already visible. SaveAsync exists to honour
-    // the port's contract; a database-backed implementation would flush changes here.
+    // the port's contract; the EF-backed implementation flushes changes here.
     public Task SaveAsync(Account account, CancellationToken ct = default)
     {
         _accounts[account.Id] = account;

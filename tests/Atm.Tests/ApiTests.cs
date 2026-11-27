@@ -21,7 +21,7 @@ public class ApiTests
         var (factory, client) = Start();
         using var _ = factory;
 
-        var accounts = await client.GetFromJsonAsync<JsonElement>("/api/accounts");
+        var accounts = await client.GetFromJsonAsync<JsonElement>("/api/v1/accounts");
 
         Assert.Equal(2, accounts.GetArrayLength());
     }
@@ -32,7 +32,7 @@ public class ApiTests
         var (factory, client) = Start();
         using var _ = factory;
 
-        var response = await client.PostAsJsonAsync("/api/accounts/checking/deposit", new { amount = 50 });
+        var response = await client.PostAsJsonAsync("/api/v1/accounts/checking/deposit", new { amount = 50 });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -45,7 +45,7 @@ public class ApiTests
         var (factory, client) = Start();
         using var _ = factory;
 
-        var response = await client.PostAsJsonAsync("/api/accounts/checking/withdraw", new { amount = 999999 });
+        var response = await client.PostAsJsonAsync("/api/v1/accounts/checking/withdraw", new { amount = 999999 });
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -58,7 +58,7 @@ public class ApiTests
         var (factory, client) = Start();
         using var _ = factory;
 
-        var response = await client.PostAsJsonAsync("/api/accounts/checking/deposit", new { amount = -1 });
+        var response = await client.PostAsJsonAsync("/api/v1/accounts/checking/deposit", new { amount = -1 });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -69,7 +69,7 @@ public class ApiTests
         var (factory, client) = Start();
         using var _ = factory;
 
-        var response = await client.GetAsync("/api/accounts/nope/transactions");
+        var response = await client.GetAsync("/api/v1/accounts/nope/transactions");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -81,7 +81,7 @@ public class ApiTests
         using var _ = factory;
 
         var content = new StringContent("{not json", Encoding.UTF8, "application/json");
-        var response = await client.PostAsync("/api/accounts/checking/deposit", content);
+        var response = await client.PostAsync("/api/v1/accounts/checking/deposit", content);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -92,12 +92,34 @@ public class ApiTests
         var (factory, client) = Start();
         using var _ = factory;
 
-        var response = await client.PostAsJsonAsync("/api/transfers",
+        var response = await client.PostAsJsonAsync("/api/v1/transfers",
             new { fromAccountId = "checking", toAccountId = "savings", amount = 100 });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(900m, body.GetProperty("from").GetProperty("balance").GetDecimal());
         Assert.Equal(2600m, body.GetProperty("to").GetProperty("balance").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Transfer_WithMissingAccountIds_Returns404()
+    {
+        var (factory, client) = Start();
+        using var _ = factory;
+
+        var response = await client.PostAsJsonAsync("/api/v1/transfers", new { amount = 10 });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Health_ReturnsOk()
+    {
+        var (factory, client) = Start();
+        using var _ = factory;
+
+        var response = await client.GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 }

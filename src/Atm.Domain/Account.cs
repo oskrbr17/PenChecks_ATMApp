@@ -23,6 +23,13 @@ public sealed class Account
         Balance = openingBalance;
     }
 
+    // Required by EF Core to materialise the aggregate; never used by application code.
+    private Account()
+    {
+        Id = null!;
+        Name = null!;
+    }
+
     public string Id { get; }
     public string Name { get; }
     public decimal Balance { get; private set; }
@@ -67,7 +74,8 @@ public sealed class Account
 
     private Transaction Record(TransactionType type, decimal amount, DateTimeOffset at, string description, Guid? transferId)
     {
-        var tx = new Transaction(Guid.NewGuid(), Id, type, amount, Balance, at, description, transferId);
+        var tx = new Transaction(
+            Guid.NewGuid(), Id, _transactions.Count + 1, type, amount, Balance, at, description, transferId);
         _transactions.Add(tx);
         return tx;
     }

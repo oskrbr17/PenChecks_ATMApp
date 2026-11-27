@@ -1,6 +1,7 @@
 using Atm.Application;
 using Atm.Domain;
 using Atm.Infrastructure;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Atm.Tests;
 
@@ -12,7 +13,9 @@ public class AtmServiceTests
             new Account("checking", "Checking", 1000m),
             new Account("savings", "Savings", 500m)
         ]),
-        TimeProvider.System);
+        TimeProvider.System,
+        new OperationGate(),
+        NullLogger<AtmService>.Instance);
 
     [Fact]
     public async Task Transfer_MovesMoney_AndRecordsBothSides()
@@ -52,6 +55,17 @@ public class AtmServiceTests
 
         await Assert.ThrowsAsync<SameAccountTransferException>(() =>
             atm.TransferAsync("checking", "checking", 10m));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public async Task BlankAccountId_IsTreatedAsNotFound(string? id)
+    {
+        var atm = Create();
+
+        await Assert.ThrowsAsync<AccountNotFoundException>(() => atm.DepositAsync(id!, 10m));
     }
 
     [Fact]

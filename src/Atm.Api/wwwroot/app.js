@@ -71,7 +71,7 @@ function syncTransferTarget() {
 async function renderHistory() {
   const id = $("history-account").value;
   if (!id) return;
-  const items = await api(`/api/accounts/${encodeURIComponent(id)}/transactions`);
+  const items = await api(`/api/v1/accounts/${encodeURIComponent(id)}/transactions`);
   const body = $("history-body");
   body.replaceChildren(
     ...items.map((t) => {
@@ -97,7 +97,7 @@ async function renderHistory() {
 }
 
 async function refresh() {
-  state.accounts = await api("/api/accounts");
+  state.accounts = await api("/api/v1/accounts");
   renderAccounts();
   await renderHistory();
 }
@@ -123,12 +123,12 @@ async function submit(event) {
   button.disabled = true;
   try {
     if (action === "transfer") {
-      await api("/api/transfers", {
+      await api("/api/v1/transfers", {
         method: "POST",
         body: JSON.stringify({ fromAccountId: account, toAccountId: $("to-account").value, amount }),
       });
     } else {
-      await api(`/api/accounts/${encodeURIComponent(account)}/${action}`, {
+      await api(`/api/v1/accounts/${encodeURIComponent(account)}/${action}`, {
         method: "POST",
         body: JSON.stringify({ amount }),
       });

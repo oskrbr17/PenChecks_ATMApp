@@ -1,10 +1,10 @@
 # ATM Application
 
-A single-user web ATM with two accounts (Checking, Savings). Supports deposit, withdraw and transfer, with live balances and per-account transaction history.
+A single-user web ATM with two accounts (Checking, Savings): deposit, withdraw, transfer, live balances and per-account transaction history.
 
-- **Backend:** .NET 8 / C# minimal API
+- **Backend:** .NET 8 / C# minimal API, Swagger/OpenAPI, health check
 - **Frontend:** dependency-free HTML/CSS/JS served by the API (no build step)
-- **Storage:** in-memory (resets on restart; seeded with Checking $1,000 and Savings $2,500)
+- **Storage:** switchable by configuration — `InMemory` (default) or persistent `Sqlite` via EF Core
 
 ## Run
 
@@ -14,7 +14,20 @@ Prerequisite: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 dotnet run --project src/Atm.Api
 ```
 
-Open the URL printed in the console (typically http://localhost:5000 or the port in `launchSettings`/console output).
+- App: http://localhost:5080
+- Swagger UI (Development only): http://localhost:5080/swagger
+- Health: http://localhost:5080/health
+
+Persistent storage (SQLite file `atm.db`, created and seeded on first start):
+
+```bash
+# bash / zsh
+Atm__Storage__Provider=Sqlite dotnet run --project src/Atm.Api
+# PowerShell
+$env:Atm__Storage__Provider = "Sqlite"; dotnet run --project src/Atm.Api
+```
+
+Docker: `docker build -t atm . && docker run -p 8080:8080 atm`
 
 ## Test
 
@@ -22,37 +35,56 @@ Open the URL printed in the console (typically http://localhost:5000 or the port
 dotnet test
 ```
 
+Covers the domain rules, the service (including a concurrency test), the real EF Core mapping against SQLite, and the HTTP API end to end. CI (`.github/workflows/ci.yml`) builds and tests on every push.
+
+## Configuration (`appsettings.json`)
+
+```json
+"Atm": {
+  "Storage": {
+    "Provider": "InMemory",                 // or "Sqlite"
+    "ConnectionString": "Data Source=atm.db",
+    "SeedAccounts": [
+      { "Id": "checking", "Name": "Checking", "Balance": 1000 },
+      { "Id": "savings",  "Name": "Savings",  "Balance": 2500 }
+    ]
+  }
+}
+```
+
+Seed accounts are created only when the store is empty, so restarting never resets a persistent database.
+
 ## Architecture
 
 ```
 src/
-  Atm.Domain          Account aggregate, Transaction, domain exceptions. No dependencies.
-  Atm.Application     AtmService (use cases), IAccountRepository port, read-model DTOs.
-  Atm.Infrastructure  InMemoryAccountRepository (adapter for the port).
-  Atm.Api             Minimal API endpoints, exception -> ProblemDetails mapping, static frontend.
-tests/Atm.Tests       Domain, service and HTTP integration tests.
+  Atm.Domain          Account aggregate, Transaction ledger entry, domain exceptions. No dependencies.
+  Atm.Application     AtmService (use cases), IAccountRepository port, OperationGate, read-model DTOs.
+  Atm.Infrastructure  Adapters: InMemoryAccountRepository, EfAccountRepository + AtmDbContext, DI wiring.
+  Atm.Api             Minimal API endpoints, exception -> ProblemDetails mapping, Swagger, static frontend.
+tests/Atm.Tests       Domain, service, SQLite-repository and HTTP integration tests.
 ```
 
-Dependencies point inward: Api -> Application -> Domain, with Infrastructure implementing an Application interface.
+Dependencies point inward: Api -> Application -> Domain; Infrastructure implements an Application interface. The Domain project has no framework or EF references — persistence is mapped with the fluent API in `AtmDbContext`.
 
 **Separation of concerns**
-- *Domain* owns every business rule: amounts must be positive, at most 2 decimal places and ≤ $1,000,000; no overdrafts; no transfer to the same account. Balance can only change through `Account` methods, each of which appends an immutable ledger entry (with `BalanceAfter`).
-- *Application* coordinates: load → call domain → save → return a snapshot DTO.
-- *API* is a thin HTTP adapter. One `IExceptionHandler` converts exceptions to RFC 7807 problem responses with a stable `code` field.
+- *Domain* owns every business rule: amounts must be positive, at most 2 decimals and ≤ $1,000,000; no overdrafts; no transfer to the same account. Balance can only change through `Account` methods, each appending an immutable ledger entry (`BalanceAfter`, per-account `Sequence`, shared `TransferId` for the two legs of a transfer).
+- *Application* coordinates: load -> call domain -> save -> return a snapshot DTO, and logs each operation.
+- *API* is a thin HTTP adapter. One `IExceptionHandler` converts exceptions to RFC 7807 problem responses with a stable `code`.
 
-### API
+### API (`/api/v1`)
 
 | Method | Path | Body |
 | --- | --- | --- |
-| GET | `/api/accounts` | |
-| GET | `/api/accounts/{id}/transactions` (newest first) | |
-| POST | `/api/accounts/{id}/deposit` | `{ "amount": 50.00 }` |
-| POST | `/api/accounts/{id}/withdraw` | `{ "amount": 20.00 }` |
-| POST | `/api/transfers` | `{ "fromAccountId": "checking", "toAccountId": "savings", "amount": 100 }` |
+| GET | `/accounts` | |
+| GET | `/accounts/{id}/transactions` (newest first) | |
+| POST | `/accounts/{id}/deposit` | `{ "amount": 50.00 }` |
+| POST | `/accounts/{id}/withdraw` | `{ "amount": 20.00 }` |
+| POST | `/transfers` | `{ "fromAccountId": "checking", "toAccountId": "savings", "amount": 100 }` |
 
-Account ids: `checking`, `savings`.
+Account ids: `checking`, `savings` (case-insensitive).
 
-Errors: `400` invalid amount / same-account transfer / malformed body, `404` unknown account, `422` insufficient funds, `500` unexpected (details logged, not returned). Example:
+Errors: `400` invalid amount / same-account transfer / malformed body, `404` unknown account, `422` insufficient funds, `500` unexpected (logged, details not returned):
 
 ```json
 { "status": 422, "title": "Insufficient funds", "detail": "Insufficient funds: balance is $1,000.00, requested $5,000.00.", "code": "insufficient_funds" }
@@ -60,17 +92,19 @@ Errors: `400` invalid amount / same-account transfer / malformed body, `404` unk
 
 ## Design decisions and trade-offs
 
-- **`decimal` for money**, with a 2-decimal-place rule enforced in the domain. A `Money` value object would be the next step; I kept `decimal` to stay within scope.
-- **Concurrency:** one `SemaphoreSlim` in `AtmService` serialises all operations, so a transfer is atomic and concurrent withdrawals can't overdraw (covered by a test). Simple and correct for a single-user app, but it won't scale; production would use per-account locks or DB transactions.
-- **Transfer atomicity without a DB:** the debit runs first and performs all validation before mutating anything; the credit cannot fail afterwards. With a real database this becomes a single transaction.
-- **Repository abstraction over a real DB:** in-memory is enough to show the seam; swapping in EF Core/SQLite only touches `Atm.Infrastructure`.
-- **`TimeProvider`** is injected so timestamps are testable.
-- **No auth / multi-user**, per the brief. Accounts are seeded in `Program.cs`.
-- **Frontend:** plain JS, no framework or build step, to keep setup to one command. It escapes nothing manually because it only ever writes via `textContent`.
+- **Rich domain model, thin services.** Invariants live in one place and cannot be bypassed; services never touch `Balance` directly.
+- **Ports and adapters.** `IAccountRepository` has two implementations selected by configuration, proving the seam is real rather than theoretical.
+- **`decimal` for money** with a 2-decimal rule in the domain. A `Money` value object is the natural next step.
+- **Concurrency.** A singleton `OperationGate` serialises operations, so transfers are atomic and concurrent withdrawals cannot overdraw (tested with 50 parallel withdrawals). EF Core commits both transfer legs in one `SaveChanges` = one DB transaction. Trade-off: correct for one instance, not for a scaled-out deployment — that needs a row-version concurrency token or DB-level transactions (noted below).
+- **Deterministic history.** Ledger order uses a per-account `Sequence`, not timestamps, which can tie.
+- **`TimeProvider` injected** so time is testable; **ids normalised to lower case** so every provider behaves identically.
+- **`EnsureCreated` instead of migrations.** Right for a self-contained exercise; a real deployment would use EF migrations.
+- **No auth / multi-user**, per the brief.
+- **Frontend:** plain JS written only via `textContent` (no HTML injection); UX kept deliberately small.
 
 ## What I'd do next
 
-- `Money` value object; configurable per-transaction/daily limits.
-- Persistent storage (SQLite + EF Core) with an optimistic-concurrency token.
+- EF migrations and an optimistic-concurrency token on `Account` for multi-instance deployments.
+- `Money` value object; configurable per-transaction and daily limits.
 - Idempotency keys on POSTs to guard against double submits.
-- Pagination for history; frontend component tests.
+- History pagination; frontend component tests.

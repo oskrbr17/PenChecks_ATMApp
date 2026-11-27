@@ -75,4 +75,16 @@ public class AccountTests
         Assert.Throws<SameAccountTransferException>(() =>
             account.TransferOut(10m, account, Now, Guid.NewGuid()));
     }
+
+    [Fact]
+    public void Ledger_AssignsConsecutiveSequenceNumbers()
+    {
+        var account = NewAccount();
+
+        account.Deposit(10m, Now);
+        account.Withdraw(5m, Now);
+        account.Deposit(1m, Now);
+
+        Assert.Equal(new[] { 1, 2, 3 }, account.Transactions.Select(t => t.Sequence));
+    }
 }
