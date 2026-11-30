@@ -1,4 +1,3 @@
-/** Wire contracts of the ATM API (camelCase JSON, see /swagger). */
 
 export interface Account {
   id: string;
@@ -24,7 +23,6 @@ export interface TransferResult {
   amount: number;
 }
 
-/** RFC 7807 problem details as returned by the API, plus its stable machine-readable `code`. */
 export interface ProblemDetails {
   title?: string;
   detail?: string;

@@ -5,7 +5,7 @@ using Atm.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Storage provider and seed accounts are configuration, not code (see appsettings.json, section Atm:Storage).
+// provider and seed accounts come from appsettings (Atm:Storage)
 var storage = builder.Configuration.GetSection("Atm:Storage").Get<StorageOptions>() ?? new StorageOptions();
 
 builder.Services.AddSingleton(TimeProvider.System);
@@ -39,5 +39,5 @@ app.MapAtmEndpoints();
 
 app.Run();
 
-// Exposed so WebApplicationFactory<Program> can host the app in integration tests.
+// needed by WebApplicationFactory in the tests
 public partial class Program;

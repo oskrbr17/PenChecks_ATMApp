@@ -4,11 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Atm.Api;
 
-/// <summary>
-/// Single place where exceptions become HTTP responses (RFC 7807 problem details).
-/// Domain errors carry a stable <c>code</c>; anything unexpected is logged and returned as an
-/// opaque 500 so internals never leak to the client.
-/// </summary>
 public sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken ct)

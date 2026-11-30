@@ -3,10 +3,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Atm.Infrastructure;
 
-/// <summary>
-/// Maps the persistence-ignorant domain model with the fluent API, so the Domain project
-/// carries no EF attributes or references.
-/// </summary>
 public sealed class AtmDbContext(DbContextOptions<AtmDbContext> options) : DbContext(options)
 {
     public DbSet<Account> Accounts => Set<Account>();
@@ -21,7 +17,7 @@ public sealed class AtmDbContext(DbContextOptions<AtmDbContext> options) : DbCon
             account.Property(a => a.Name).IsRequired().HasMaxLength(100);
             account.Property(a => a.Balance).HasPrecision(18, 2);
 
-            // The aggregate exposes a read-only view; EF fills the private _transactions field.
+            // EF fills the private _transactions field
             account.HasMany(a => a.Transactions)
                 .WithOne()
                 .HasForeignKey(t => t.AccountId)

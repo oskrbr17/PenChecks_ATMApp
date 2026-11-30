@@ -19,10 +19,6 @@ export interface Notice {
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
-/**
- * Single source of truth for UI state, exposed as read-only signals. Components stay presentational:
- * they read signals and call methods here; only this class talks to the API and handles failures.
- */
 @Injectable({ providedIn: 'root' })
 export class AtmStore {
   private readonly api = inject(AtmApiService);
@@ -54,7 +50,6 @@ export class AtmStore {
     return this.run(() => this.refreshHistory());
   }
 
-  /** Runs a deposit, withdrawal or transfer. Resolves to true on success; failures surface via {@link notice}. */
   execute(command: AtmCommand): Promise<boolean> {
     this._notice.set(null);
     return this.run(async () => {

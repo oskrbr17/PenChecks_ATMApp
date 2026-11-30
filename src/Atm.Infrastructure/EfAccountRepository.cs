@@ -4,10 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Atm.Infrastructure;
 
-/// <summary>
-/// EF Core adapter for <see cref="IAccountRepository"/>. Registered per request (scoped) because
-/// <see cref="AtmDbContext"/> is not thread-safe.
-/// </summary>
 public sealed class EfAccountRepository(AtmDbContext db) : IAccountRepository
 {
     public async Task<IReadOnlyList<Account>> GetAllAsync(CancellationToken ct = default) =>
@@ -29,8 +25,7 @@ public sealed class EfAccountRepository(AtmDbContext db) : IAccountRepository
         return account ?? throw new AccountNotFoundException(id);
     }
 
-    // The context tracks the aggregates loaded above, so one SaveChanges commits every pending
-    // change (e.g. both legs of a transfer) in a single database transaction.
+    // tracked entities: one SaveChanges commits everything pending
     public Task SaveAsync(Account account, CancellationToken ct = default) =>
         db.SaveChangesAsync(ct);
 }

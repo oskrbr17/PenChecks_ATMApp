@@ -1,6 +1,5 @@
 namespace Atm.Application;
 
-/// <summary>The ATM's use cases. The API layer depends only on this interface.</summary>
 public interface IAtmService
 {
     Task<IReadOnlyList<AccountSummary>> GetAccountsAsync(CancellationToken ct = default);

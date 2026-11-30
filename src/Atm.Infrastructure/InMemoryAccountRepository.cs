@@ -4,10 +4,6 @@ using Atm.Domain;
 
 namespace Atm.Infrastructure;
 
-/// <summary>
-/// Process-lifetime in-memory store: zero setup, ideal for demos and fast tests.
-/// Use the Sqlite provider (<see cref="EfAccountRepository"/>) when data must survive a restart.
-/// </summary>
 public sealed class InMemoryAccountRepository : IAccountRepository
 {
     private readonly ConcurrentDictionary<string, Account> _accounts;
@@ -29,8 +25,7 @@ public sealed class InMemoryAccountRepository : IAccountRepository
             ? Task.FromResult(account)
             : throw new AccountNotFoundException(id ?? string.Empty);
 
-    // Entities are held by reference, so mutations are already visible. SaveAsync exists to honour
-    // the port's contract; the EF-backed implementation flushes changes here.
+    // nothing to flush: entities are kept by reference
     public Task SaveAsync(Account account, CancellationToken ct = default)
     {
         _accounts[account.Id] = account;

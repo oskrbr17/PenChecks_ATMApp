@@ -6,7 +6,6 @@ namespace Atm.Infrastructure;
 
 public static class DependencyInjection
 {
-    /// <summary>Registers the storage provider selected by <paramref name="options"/>.</summary>
     public static IServiceCollection AddAtmInfrastructure(this IServiceCollection services, StorageOptions options)
     {
         services.AddSingleton(options);
@@ -31,10 +30,6 @@ public static class DependencyInjection
         return services;
     }
 
-    /// <summary>
-    /// Creates the schema and seeds the configured accounts when the store is empty.
-    /// A no-op for the in-memory provider (it is seeded at construction). Idempotent.
-    /// </summary>
     public static async Task InitializeAtmStorageAsync(this IServiceProvider services, CancellationToken ct = default)
     {
         using var scope = services.CreateScope();

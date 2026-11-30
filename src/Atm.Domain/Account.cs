@@ -1,10 +1,5 @@
 namespace Atm.Domain;
 
-/// <summary>
-/// Aggregate root. All balance mutations go through this class so the invariants
-/// (positive amounts, no overdraft, every change recorded in the ledger) cannot be bypassed.
-/// Not thread-safe by itself: callers serialise access (see AtmService).
-/// </summary>
 public sealed class Account
 {
     public const decimal MaxAmount = 1_000_000m;
@@ -23,7 +18,7 @@ public sealed class Account
         Balance = openingBalance;
     }
 
-    // Required by EF Core to materialise the aggregate; never used by application code.
+    // for EF Core only
     private Account()
     {
         Id = null!;

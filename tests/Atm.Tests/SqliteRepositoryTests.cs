@@ -8,10 +8,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Atm.Tests;
 
-/// <summary>
-/// Exercises the real EF Core mapping against an in-memory SQLite database. Each operation uses a
-/// fresh DbContext, mirroring one-context-per-request, to prove state really round-trips through the store.
-/// </summary>
 public sealed class SqliteRepositoryTests : IDisposable
 {
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
@@ -97,7 +93,7 @@ public sealed class SqliteRepositoryTests : IDisposable
         services.AddDbContext<AtmDbContext>(o => o.UseSqlite(_connection));
         using var provider = services.BuildServiceProvider();
 
-        // The database already holds the two accounts from the constructor: nothing must be added.
+        // the constructor already seeded two accounts, so nothing should be added
         await provider.InitializeAtmStorageAsync();
         await provider.InitializeAtmStorageAsync();
 

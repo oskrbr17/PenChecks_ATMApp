@@ -8,7 +8,7 @@ namespace Atm.Tests;
 
 public class ApiTests
 {
-    // A fresh factory per test gives each test its own in-memory state.
+    // new factory per test = fresh in-memory state
     private static (WebApplicationFactory<Program> Factory, HttpClient Client) Start()
     {
         var factory = new WebApplicationFactory<Program>();

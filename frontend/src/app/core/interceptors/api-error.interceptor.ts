@@ -2,7 +2,6 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { catchError, throwError } from 'rxjs';
 import { ProblemDetails } from '../models/atm.models';
 
-/** A failed API call, reduced to what the UI needs: a user-presentable message and the server's error code. */
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -14,7 +13,6 @@ export class ApiError extends Error {
   }
 }
 
-/** Single place that turns HTTP failures (problem-details bodies, network errors) into {@link ApiError}. */
 export const apiErrorInterceptor: HttpInterceptorFn = (req, next) =>
   next(req).pipe(
     catchError((error: unknown) => {

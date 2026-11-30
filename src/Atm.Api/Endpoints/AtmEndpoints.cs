@@ -7,7 +7,6 @@ public sealed record AmountRequest(decimal Amount);
 
 public sealed record TransferRequest(string FromAccountId, string ToAccountId, decimal Amount);
 
-/// <summary>Thin HTTP adapter: bind, delegate to <see cref="IAtmService"/>, shape the response. No business logic.</summary>
 public static class AtmEndpoints
 {
     public static IEndpointRouteBuilder MapAtmEndpoints(this IEndpointRouteBuilder app)

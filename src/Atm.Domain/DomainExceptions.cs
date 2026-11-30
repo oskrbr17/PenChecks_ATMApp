@@ -1,9 +1,5 @@
 namespace Atm.Domain;
 
-/// <summary>
-/// Base type for every business-rule violation. Each carries a stable machine-readable
-/// <see cref="Code"/> so API clients never have to parse human-readable messages.
-/// </summary>
 public abstract class DomainException : Exception
 {
     protected DomainException(string code, string message) : base(message) => Code = code;

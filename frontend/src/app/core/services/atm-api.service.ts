@@ -3,10 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Account, Transaction, TransferResult } from '../models/atm.models';
 
-/**
- * Thin typed HTTP client. The base URL is relative: in development `ng serve` proxies /api to the
- * .NET API (proxy.conf.json); in production the API serves this app, so it is same-origin.
- */
 @Injectable({ providedIn: 'root' })
 export class AtmApiService {
   private readonly http = inject(HttpClient);

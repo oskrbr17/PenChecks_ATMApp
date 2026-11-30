@@ -3,11 +3,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Atm.Application;
 
-/// <summary>
-/// Use-case orchestration: load aggregate(s), invoke domain behaviour, persist, return a snapshot.
-/// Business rules stay in <see cref="Account"/>; this class owns only coordination, concurrency
-/// (via <see cref="OperationGate"/>) and audit logging.
-/// </summary>
 public sealed class AtmService(
     IAccountRepository accounts,
     TimeProvider clock,
@@ -23,8 +18,7 @@ public sealed class AtmService(
         {
             var account = await accounts.GetAsync(accountId, ct);
 
-            // The ledger is append-only and ordered by Sequence, so reversing it gives newest-first
-            // without relying on timestamps (which can tie within the same clock tick).
+            // order by Sequence, timestamps can tie
             return account.Transactions
                 .OrderByDescending(t => t.Sequence)
                 .Select(TransactionSummary.From)
@@ -62,13 +56,11 @@ public sealed class AtmService(
             var now = clock.GetUtcNow();
             var transferId = Guid.NewGuid();
 
-            // Debit first: it performs all validation (amount, same-account, funds) and throws
-            // before any state changes. The credit that follows cannot fail for a validated amount.
+            // debit validates everything and throws before touching state, so the credit can't fail
             from.TransferOut(amount, to, now, transferId);
             to.TransferIn(amount, from, now, transferId);
 
-            // Both legs are persisted together: the EF repository flushes every tracked change in a
-            // single SaveChanges (one DB transaction), so a transfer is all-or-nothing.
+            // EF saves both legs in one SaveChanges, i.e. one DB transaction
             await accounts.SaveAsync(from, ct);
             await accounts.SaveAsync(to, ct);
 

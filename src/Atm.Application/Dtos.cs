@@ -2,7 +2,6 @@ using Atm.Domain;
 
 namespace Atm.Application;
 
-/// <summary>Read models. Immutable snapshots so callers never hold references to live domain objects.</summary>
 public sealed record AccountSummary(string Id, string Name, decimal Balance)
 {
     public static AccountSummary From(Account a) => new(a.Id, a.Name, a.Balance);
